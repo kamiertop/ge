@@ -21,8 +21,13 @@
 
 ## TODO
 
-- [ ] 提交前检查是否存在已暂存的变更。
+- [x] 提交前检查是否存在已暂存的变更。
 - [ ] 增加提交前缀格式选项：真实 emoji（`✨`）或 gitmoji code（`:sparkles:`）。
 - [ ] 优化常见 Git 状态下的提交失败提示，例如未配置用户信息或没有暂存内容。
 - [ ] 增加安装和使用说明。
 - [ ] 增加过滤、消息确认、提交消息拼接的测试。
+
+## 参考
+
+- https://github.com/jeff-tian/gitmoji/
+- https://github.com/carloscuesta/gitmoji

@@ -8,6 +8,7 @@ use ratatui::{
 
 use crate::app::{App, Mode};
 
+// Render the entire UI by dividing the terminal into header, body, and footer sections.
 pub fn render(frame: &mut Frame<'_>, app: &App) {
     let area = frame.area();
     let [header, body, footer] = Layout::vertical([
@@ -22,6 +23,7 @@ pub fn render(frame: &mut Frame<'_>, app: &App) {
     render_footer(frame, footer, app);
 }
 
+// Render the header section with the title, input line, and selected emoji (if any).
 fn render_header(frame: &mut Frame<'_>, area: Rect, app: &App) {
     let title = Line::from(vec![
         Span::styled(
@@ -65,6 +67,7 @@ fn render_header(frame: &mut Frame<'_>, area: Rect, app: &App) {
     );
 }
 
+// Render the body section by splitting it into a list of emojis on the left and details of the selected emoji on the right.
 fn render_body(frame: &mut Frame<'_>, area: Rect, app: &App) {
     let [list_area, detail_area] =
         Layout::horizontal([Constraint::Percentage(55), Constraint::Percentage(45)]).areas(area);
@@ -210,6 +213,7 @@ fn draw_input_hint(frame: &mut Frame<'_>, footer: Rect, mode: Mode) {
     );
 }
 
+// Show a blinking cursor in the input line when in Search or Message mode.
 fn cursor(app: &App) -> &'static str {
     match app.mode() {
         Mode::Browse => "",

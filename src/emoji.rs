@@ -21,7 +21,7 @@ impl Emoji {
     }
 }
 
-// Gitmoji list with bilingual search keywords.
+// A list of emojis commonly used in git commit messages, along with their descriptions and keywords for searching.
 pub fn git_emojis() -> Vec<Emoji> {
     vec![
         Emoji {

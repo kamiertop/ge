@@ -21,8 +21,13 @@ A Git Emoji TUI for composing and running `git commit -m` messages.
 
 ## TODO
 
-- [ ] Add a guard before commit to check whether staged changes exist.
+- [x] Add a guard before commit to check whether staged changes exist.
 - [ ] Add an option to choose commit prefix format: emoji icon (`✨`) or gitmoji code (`:sparkles:`).
 - [ ] Improve commit failure messages for common Git states, such as missing user config or nothing staged.
 - [ ] Add install and usage instructions.
 - [ ] Add tests for filtering, message confirmation, and commit message composition.
+
+## Reference
+
+- https://github.com/jeff-tian/gitmoji/
+- https://github.com/carloscuesta/gitmoji

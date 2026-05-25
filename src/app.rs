@@ -11,6 +11,7 @@ pub enum Mode {
     Confirm,
 }
 
+// The main application state and logic.
 #[derive(Debug)]
 pub struct App {
     emojis: Vec<Emoji>,
@@ -54,7 +55,7 @@ impl App {
 
         Ok(())
     }
-
+    // Getters for the UI to access the app state.
     pub fn emojis(&self) -> &[Emoji] {
         &self.emojis
     }
@@ -63,10 +64,12 @@ impl App {
         &self.filtered
     }
 
+    // The index of the currently selected emoji in the filtered list.
     pub fn selected(&self) -> usize {
         self.selected
     }
 
+    // The currently selected emoji, or None if the filtered list is empty.
     pub fn selected_emoji(&self) -> Option<&Emoji> {
         self.filtered
             .get(self.selected)
