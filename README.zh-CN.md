@@ -1,8 +1,15 @@
 # ge
 
+> git emoji
+
 一个用于编写并执行 `git commit -m` 消息的 Git Emoji TUI 工具。
 
 [English](README.md)
+
+## 概览
+
+![](./docs/1.png)
+![](./docs/2.png)
 
 ## 工作流程
 

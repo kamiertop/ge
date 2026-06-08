@@ -1,8 +1,15 @@
 # ge
 
+> git emoji
+
 A Git Emoji TUI for composing and running `git commit -m` messages.
 
 [简体中文](README.zh-CN.md)
+
+## Overview
+
+![](./docs/1.png)
+![](./docs/2.png)
 
 ## Workflow
 
