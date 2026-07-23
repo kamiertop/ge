@@ -1,5 +1,6 @@
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::DefaultTerminal;
+use tui_textarea::{CursorMove, Input, TextArea};
 
 use crate::emoji::{Emoji, git_emojis};
 
@@ -12,22 +13,21 @@ pub enum Mode {
 }
 
 // The main application state and logic.
-#[derive(Debug)]
 pub struct App {
     emojis: Vec<Emoji>,
     filtered: Vec<usize>,
     selected: usize,
     picked: Option<usize>,
-    query: String,
-    commit_text: String,
+    search_textarea: TextArea<'static>,
+    message_textarea: TextArea<'static>,
     submitted_message: Option<String>,
     mode: Mode,
     should_quit: bool,
     message: String,
 }
 
-impl Default for App {
-    fn default() -> Self {
+impl App {
+    pub fn new() -> Self {
         let emojis = git_emojis();
         let filtered = (0..emojis.len()).collect();
 
@@ -36,17 +36,15 @@ impl Default for App {
             filtered,
             selected: 0,
             picked: None,
-            query: String::new(),
-            commit_text: String::new(),
+            search_textarea: TextArea::default(),
+            message_textarea: TextArea::default(),
             submitted_message: None,
             mode: Mode::Browse,
             should_quit: false,
             message: "Use ↑/↓ to move, / to search, Enter to select, q to quit".into(),
         }
     }
-}
 
-impl App {
     pub fn run(&mut self, terminal: &mut DefaultTerminal) -> std::io::Result<()> {
         while !self.should_quit {
             terminal.draw(|frame| crate::ui::render(frame, self))?;
@@ -55,6 +53,7 @@ impl App {
 
         Ok(())
     }
+
     // Getters for the UI to access the app state.
     pub fn emojis(&self) -> &[Emoji] {
         &self.emojis
@@ -64,12 +63,10 @@ impl App {
         &self.filtered
     }
 
-    // The index of the currently selected emoji in the filtered list.
     pub fn selected(&self) -> usize {
         self.selected
     }
 
-    // The currently selected emoji, or None if the filtered list is empty.
     pub fn selected_emoji(&self) -> Option<&Emoji> {
         self.filtered
             .get(self.selected)
@@ -81,11 +78,11 @@ impl App {
     }
 
     pub fn query(&self) -> &str {
-        &self.query
+        &self.search_textarea.lines()[0]
     }
 
     pub fn commit_text(&self) -> &str {
-        &self.commit_text
+        &self.message_textarea.lines()[0]
     }
 
     pub fn submitted_message(&self) -> Option<&str> {
@@ -94,7 +91,7 @@ impl App {
 
     pub fn pending_message(&self) -> Option<String> {
         let emoji = self.picked_emoji()?;
-        let text = self.commit_text.trim();
+        let text = self.commit_text().trim();
 
         (!text.is_empty()).then(|| format!("{} {}", emoji.code, text))
     }
@@ -105,6 +102,16 @@ impl App {
 
     pub fn message(&self) -> &str {
         &self.message
+    }
+
+    pub fn query_cursor(&self) -> usize {
+        let char_idx = self.search_textarea.cursor().1;
+        char_to_byte(&self.search_textarea.lines()[0], char_idx)
+    }
+
+    pub fn commit_cursor(&self) -> usize {
+        let char_idx = self.message_textarea.cursor().1;
+        char_to_byte(&self.message_textarea.lines()[0], char_idx)
     }
 
     fn handle_event(&mut self) -> std::io::Result<()> {
@@ -131,6 +138,7 @@ impl App {
             KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => self.quit(),
             KeyCode::Char('q') | KeyCode::Esc => self.quit(),
             KeyCode::Char('/') => {
+                self.search_textarea.move_cursor(CursorMove::End);
                 self.mode = Mode::Search;
                 self.message = "Search by emoji code, description, or keyword".into();
             }
@@ -146,46 +154,61 @@ impl App {
     }
 
     fn handle_search_key(&mut self, key: KeyEvent) {
+        // Pre-filter mode-specific keys before delegating to textarea.
         match key.code {
-            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => self.quit(),
+            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.quit();
+                return;
+            }
             KeyCode::Esc => {
                 self.mode = Mode::Browse;
                 self.message = "Search closed".into();
+                return;
             }
             KeyCode::Enter => {
                 self.confirm_selection();
+                return;
             }
-            KeyCode::Backspace => {
-                self.query.pop();
-                self.apply_filter();
+            KeyCode::Down => {
+                self.select_next();
+                return;
             }
-            KeyCode::Char(ch) => {
-                self.query.push(ch);
-                self.apply_filter();
+            KeyCode::Up => {
+                self.select_previous();
+                return;
             }
-            KeyCode::Down => self.select_next(),
-            KeyCode::Up => self.select_previous(),
             _ => {}
         }
+
+        // Delegate all other keys (text input, cursor movement, etc.) to textarea.
+        let input = Input::from(key);
+        self.search_textarea.input(input);
+        self.apply_filter();
     }
 
     fn handle_message_key(&mut self, key: KeyEvent) {
+        // Pre-filter mode-specific keys.
         match key.code {
-            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => self.quit(),
+            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.quit();
+                return;
+            }
             KeyCode::Esc => {
                 self.mode = Mode::Browse;
                 self.picked = None;
                 self.message = "Message input canceled".into();
+                return;
             }
-            KeyCode::Enter => self.review_message(),
-            KeyCode::Backspace => {
-                self.commit_text.pop();
-            }
-            KeyCode::Char(ch) => {
-                self.commit_text.push(ch);
+            KeyCode::Enter => {
+                self.review_message();
+                return;
             }
             _ => {}
         }
+
+        // Delegate editing keys to textarea.
+        let input = Input::from(key);
+        self.message_textarea.input(input);
     }
 
     fn handle_confirm_key(&mut self, key: KeyEvent) {
@@ -201,7 +224,7 @@ impl App {
     }
 
     fn apply_filter(&mut self) {
-        let query = self.query.trim().to_lowercase();
+        let query = self.query().trim().to_lowercase();
 
         self.filtered = self
             .emojis
@@ -245,7 +268,8 @@ impl App {
         if let Some(index) = self.filtered.get(self.selected).copied() {
             let emoji = &self.emojis[index];
             self.picked = Some(index);
-            self.commit_text.clear();
+            // Reset message textarea to a single empty line.
+            self.message_textarea = TextArea::default();
             self.mode = Mode::Message;
             self.message = format!(
                 "Selected {} {}. Type commit message.",
@@ -255,7 +279,7 @@ impl App {
     }
 
     fn review_message(&mut self) {
-        let text = self.commit_text.trim();
+        let text = self.commit_text().trim();
 
         if text.is_empty() {
             self.message = "Commit message cannot be empty".into();
@@ -278,4 +302,14 @@ impl App {
     fn quit(&mut self) {
         self.should_quit = true;
     }
+}
+
+/// Convert a 0-based character index to a byte index in `text`.
+/// `tui-textarea` tracks cursor position as character offset, not byte
+/// offset, so we must convert before using it with `str::split_at`.
+fn char_to_byte(text: &str, char_idx: usize) -> usize {
+    text.char_indices()
+        .nth(char_idx)
+        .map(|(i, _)| i)
+        .unwrap_or(text.len())
 }

@@ -34,20 +34,32 @@ fn render_header(frame: &mut Frame<'_>, area: Rect, app: &App) {
     ]);
 
     let input = match app.mode() {
-        Mode::Message => Line::from(vec![
-            Span::styled("Message: ", Style::new().fg(Color::DarkGray)),
-            Span::raw(app.commit_text()),
-            Span::styled(cursor(app), Style::new().fg(Color::Cyan)),
-        ]),
+        Mode::Message => {
+            let text = app.commit_text();
+            let cursor_pos = app.commit_cursor();
+            let (before, after) = text.split_at(cursor_pos);
+            Line::from(vec![
+                Span::styled("Message: ", Style::new().fg(Color::DarkGray)),
+                Span::raw(before),
+                Span::styled(cursor(app), Style::new().fg(Color::Cyan)),
+                Span::raw(after),
+            ])
+        }
         Mode::Confirm => Line::from(vec![
             Span::styled("Commit: ", Style::new().fg(Color::DarkGray)),
             Span::raw(app.pending_message().unwrap_or_default()),
         ]),
-        _ => Line::from(vec![
-            Span::styled("Search: ", Style::new().fg(Color::DarkGray)),
-            Span::raw(app.query()),
-            Span::styled(cursor(app), Style::new().fg(Color::Cyan)),
-        ]),
+        _ => {
+            let query = app.query();
+            let cursor_pos = app.query_cursor();
+            let (before, after) = query.split_at(cursor_pos);
+            Line::from(vec![
+                Span::styled("Search: ", Style::new().fg(Color::DarkGray)),
+                Span::raw(before),
+                Span::styled(cursor(app), Style::new().fg(Color::Cyan)),
+                Span::raw(after),
+            ])
+        }
     };
 
     let picked = app.picked_emoji().map_or_else(Line::default, |emoji| {
@@ -169,8 +181,8 @@ fn render_detail(frame: &mut Frame<'_>, area: Rect, app: &App) {
 fn render_footer(frame: &mut Frame<'_>, area: Rect, app: &App) {
     let shortcuts = match app.mode() {
         Mode::Browse => "↑/↓ move  / search  Enter select  q quit",
-        Mode::Search => "type to filter  ↑/↓ move  Enter select  Esc close  Ctrl-C quit",
-        Mode::Message => "type message  Enter confirm  Esc cancel  Ctrl-C quit",
+        Mode::Search => "type to filter  ←/→ move  ↑/↓ list  Enter select  Esc close  Ctrl-C quit",
+        Mode::Message => "type message  ←/→ move  Home/End  Enter confirm  Esc cancel  Ctrl-C quit",
         Mode::Confirm => "Enter commit  Esc edit  Ctrl-C quit",
     };
 

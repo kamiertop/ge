@@ -9,7 +9,7 @@ use std::{
 };
 
 fn main() -> io::Result<()> {
-    let mut app = App::default();
+    let mut app = App::new();
 
     ratatui::run(|terminal| app.run(terminal))?;
 
