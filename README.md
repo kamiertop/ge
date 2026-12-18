@@ -11,28 +11,63 @@ A Git Emoji TUI for composing and running `git commit -m` messages.
 ![](./docs/1.png)
 ![](./docs/2.png)
 
+## Installation
+
+### From source
+
+```bash
+cargo install --path .
+```
+
+Or build a release binary:
+
+```bash
+cargo build --release --locked
+# binary at ./target/release/ge
+```
+
+### Prebuilt binaries
+
+Download the latest release archive from GitHub Releases and place `ge` in your `PATH`.
+
+## Usage
+
+Stage your changes first, then run `ge` inside a Git repository:
+
+```bash
+git add .
+ge                # default prefix format: gitmoji code (`:sparkles:`)
+ge --icon         # use emoji icon prefix (`✨`)
+ge --format icon  # same as --icon (`code` or `icon`)
+ge --help         # show help and options
+```
+
 ## Workflow
 
-1. Select or search for a gitmoji.
-2. Enter a commit message.
-3. Review the final commit message.
-4. Run `git commit -m "<gitmoji> <message>"`.
+1. Select or search for a gitmoji (supports multi-keyword search in English and Chinese).
+2. Press `Tab` at any time to switch between gitmoji code (`:sparkles:`) and emoji icon (`✨`).
+3. Enter a commit message.
+4. Review the final commit message.
+5. Run `git commit -m "<gitmoji> <message>"`.
 
 ## Shortcuts
 
 - `↑` / `↓` or `k` / `j`: move selection
+- `PgUp` / `PgDn`, `Home` / `End`: jump through the list
 - `/`: enter search mode
+- `Tab`: toggle commit prefix format (`:code:` / `✨`)
 - `Enter`: select current emoji / confirm message / commit
-- `Esc`: cancel current step
+- `Esc`: go back to re-select / clear search filter (does not quit)
 - `q`: quit from browse mode
+- `Ctrl-C`: quit immediately
 
 ## TODO
 
 - [x] Add a guard before commit to check whether staged changes exist.
-- [ ] Add an option to choose commit prefix format: emoji icon (`✨`) or gitmoji code (`:sparkles:`).
-- [ ] Improve commit failure messages for common Git states, such as missing user config or nothing staged.
-- [ ] Add install and usage instructions.
-- [ ] Add tests for filtering, message confirmation, and commit message composition.
+- [x] Add an option to choose commit prefix format: emoji icon (`✨`) or gitmoji code (`:sparkles:`).
+- [x] Improve commit failure messages for common Git states, such as missing user config or nothing staged.
+- [x] Add install and usage instructions.
+- [x] Add tests for filtering, message confirmation, and commit message composition.
 
 ## Reference
 

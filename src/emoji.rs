@@ -1,3 +1,33 @@
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PrefixFormat {
+    #[default]
+    Code,
+    Icon,
+}
+
+impl PrefixFormat {
+    pub fn toggle(self) -> Self {
+        match self {
+            Self::Code => Self::Icon,
+            Self::Icon => Self::Code,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Code => "code (:sparkles:)",
+            Self::Icon => "icon (✨)",
+        }
+    }
+
+    pub fn short_label(self) -> &'static str {
+        match self {
+            Self::Code => "code",
+            Self::Icon => "icon",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Emoji {
     pub icon: &'static str,
@@ -8,17 +38,108 @@ pub struct Emoji {
 }
 
 impl Emoji {
-    pub fn matches(&self, query: &str) -> bool {
-        query.is_empty()
-            || self.icon.contains(query)
-            || self.code.to_lowercase().contains(query)
-            || self.description.to_lowercase().contains(query)
-            || self.description_zh.contains(query)
-            || self
-                .keywords
-                .iter()
-                .any(|keyword| keyword.to_lowercase().contains(query))
+    pub fn prefix(&self, format: PrefixFormat) -> &'static str {
+        match format {
+            PrefixFormat::Code => self.code,
+            PrefixFormat::Icon => self.icon,
+        }
     }
+
+    pub fn format_commit(&self, format: PrefixFormat, message: &str) -> Option<String> {
+        let text = message.trim();
+        (!text.is_empty()).then(|| format!("{} {}", self.prefix(format), text))
+    }
+
+    /// Return a relevance score if all whitespace-separated tokens match this emoji.
+    /// Higher scores represent stronger matches (exact code/keyword > prefix > substring).
+    pub fn match_score(&self, query: &str) -> Option<u16> {
+        let normalized = query.trim().to_lowercase();
+        if normalized.is_empty() {
+            return Some(0);
+        }
+
+        let code = self.code.to_lowercase();
+        let code_bare = code.trim_matches(':');
+        let description = self.description.to_lowercase();
+        let description_zh = self.description_zh.to_lowercase();
+
+        let mut total_score = 0u16;
+        for token in normalized.split_whitespace() {
+            let token_score =
+                self.token_score(token, &code, code_bare, &description, &description_zh)?;
+            total_score = total_score.saturating_add(token_score);
+        }
+
+        Some(total_score)
+    }
+
+    fn token_score(
+        &self,
+        token: &str,
+        code: &str,
+        code_bare: &str,
+        description: &str,
+        description_zh: &str,
+    ) -> Option<u16> {
+        if self.icon == token || code == token || code_bare == token {
+            return Some(100);
+        }
+
+        if self
+            .keywords
+            .iter()
+            .any(|keyword| keyword.to_lowercase() == token)
+        {
+            return Some(90);
+        }
+
+        if code_bare.starts_with(token) || code.starts_with(token) {
+            return Some(75);
+        }
+
+        if self
+            .keywords
+            .iter()
+            .any(|keyword| keyword.to_lowercase().starts_with(token))
+        {
+            return Some(65);
+        }
+
+        if self.icon.contains(token) || code.contains(token) {
+            return Some(50);
+        }
+
+        if self
+            .keywords
+            .iter()
+            .any(|keyword| keyword.to_lowercase().contains(token))
+        {
+            return Some(40);
+        }
+
+        if description.contains(token) || description_zh.contains(token) {
+            return Some(20);
+        }
+
+        None
+    }
+}
+
+/// Filter and rank emoji indices by search relevance while preserving original order for ties.
+pub fn filter_emojis(emojis: &[Emoji], query: &str) -> Vec<usize> {
+    if query.trim().is_empty() {
+        return (0..emojis.len()).collect();
+    }
+
+    let mut scored: Vec<(usize, u16)> = emojis
+        .iter()
+        .enumerate()
+        .filter_map(|(index, emoji)| emoji.match_score(query).map(|score| (index, score)))
+        .collect();
+
+    // `sort_by_key` is stable in Rust, so ties preserve the original gitmoji ordering.
+    scored.sort_by_key(|&(_, score)| std::cmp::Reverse(score));
+    scored.into_iter().map(|(index, _)| index).collect()
 }
 
 // A list of emojis commonly used in git commit messages, along with their descriptions and keywords for searching.
@@ -968,4 +1089,64 @@ pub fn git_emojis() -> Vec<Emoji> {
             ],
         },
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn filters_by_code_icon_description_and_chinese_keywords() {
+        let emojis = git_emojis();
+
+        let bug = filter_emojis(&emojis, "bug");
+        assert_eq!(emojis[bug[0]].code, ":bug:");
+
+        let zh = filter_emojis(&emojis, "热修复");
+        assert_eq!(emojis[zh[0]].code, ":ambulance:");
+
+        let icon = filter_emojis(&emojis, "✨");
+        assert_eq!(emojis[icon[0]].code, ":sparkles:");
+
+        // Case-insensitive match inside Chinese description containing ASCII ("CI", "SEO", "API").
+        let ci = filter_emojis(&emojis, "ci");
+        assert_eq!(emojis[ci[0]].code, ":green_heart:");
+        assert_eq!(emojis[ci[1]].code, ":construction_worker:");
+    }
+
+    #[test]
+    fn supports_multi_token_filtering() {
+        let emojis = git_emojis();
+        let results = filter_emojis(&emojis, "fix security");
+        assert_eq!(results.len(), 1);
+        assert_eq!(emojis[results[0]].code, ":lock:");
+
+        let empty = filter_emojis(&emojis, "fix nonexistenttoken");
+        assert!(empty.is_empty());
+    }
+
+    #[test]
+    fn composes_commit_messages_for_both_prefix_formats() {
+        let emojis = git_emojis();
+        let sparkles = emojis.iter().find(|e| e.code == ":sparkles:").unwrap();
+
+        assert_eq!(
+            sparkles.format_commit(PrefixFormat::Code, "  add login  "),
+            Some(":sparkles: add login".into())
+        );
+        assert_eq!(
+            sparkles.format_commit(PrefixFormat::Icon, "add login"),
+            Some("✨ add login".into())
+        );
+        assert_eq!(sparkles.format_commit(PrefixFormat::Code, "   "), None);
+    }
+
+    #[test]
+    fn empty_query_preserves_full_list_order() {
+        let emojis = git_emojis();
+        let filtered = filter_emojis(&emojis, "   ");
+        assert_eq!(filtered.len(), emojis.len());
+        assert_eq!(filtered[0], 0);
+        assert_eq!(*filtered.last().unwrap(), emojis.len() - 1);
+    }
 }
