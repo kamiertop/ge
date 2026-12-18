@@ -28,7 +28,7 @@ cargo build --release --locked
 
 ### 预编译二进制
 
-从 GitHub Releases 下载对应平台的压缩包，将 `ge` 放入 `PATH` 目录即可使用。
+从 GitHub Releases 下载对应平台的便携压缩包（支持 Linux `x86_64`/`aarch64`、macOS `aarch64`/`x86_64`、Windows `x86_64`/`aarch64`），解压后即可直接得到 `ge`（或 `ge.exe`）二进制文件，放入 `PATH` 目录即可使用。
 
 ## 使用方法
 

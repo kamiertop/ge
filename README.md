@@ -28,7 +28,7 @@ cargo build --release --locked
 
 ### Prebuilt binaries
 
-Download the latest release archive from GitHub Releases and place `ge` in your `PATH`.
+Download the portable archive for your platform from GitHub Releases (Linux `x86_64`/`aarch64`, macOS `aarch64`/`x86_64`, Windows `x86_64`/`aarch64`), extract the `ge` (or `ge.exe`) binary, and place it in your `PATH`.
 
 ## Usage
 
